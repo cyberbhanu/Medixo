@@ -158,6 +158,21 @@ const uniqueSorted = (items) => {
 
 const getResourceCity = (item) => item.city || item.location || "";
 
+const getDoctorLocations = (doctor) => uniqueSorted([
+  doctor.location,
+  doctor.city,
+  doctor.hospital?.city,
+  ...(Array.isArray(doctor.hospitals) ? doctor.hospitals.map((hospital) => hospital?.city) : []),
+  doctor.clinic?.city,
+  ...(Array.isArray(doctor.clinics) ? doctor.clinics.map((clinic) => clinic?.city) : []),
+]);
+
+const matchesSelectedLocation = (locations, selectedLocation) => {
+  if (!selectedLocation) return true;
+  const selected = normalizeFilterValue(selectedLocation);
+  return locations.some((location) => normalizeFilterValue(location) === selected);
+};
+
 const getSearchText = (item, fields = []) =>
   fields
     .flatMap((field) => {
@@ -189,7 +204,7 @@ const doctorMatchesFilters = (doctor, filters) => {
   return (
     (!query || includesText(searchText, query)) &&
     (!filters.specialty || doctor.specialization === filters.specialty) &&
-    (!filters.city || normalizeFilterValue(getDoctorCity(doctor)) === normalizeFilterValue(filters.city)) &&
+    matchesSelectedLocation(getDoctorLocations(doctor), filters.city) &&
     (!filters.availability || isAvailableToday(doctor))
   );
 };
@@ -824,7 +839,7 @@ export default function Home() {
 
   const cityOptions = useMemo(
     () => uniqueSorted([
-      ...doctors.map(getDoctorCity),
+      ...doctors.flatMap(getDoctorLocations),
       ...hospitals.map(getResourceCity),
       ...labs.map(getResourceCity),
     ]),
