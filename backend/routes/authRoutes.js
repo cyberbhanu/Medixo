@@ -390,6 +390,12 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    if (user.isActive === false) {
+      return res.status(403).json({
+        error: "This account has been deactivated. Contact the administrator.",
+      });
+    }
+
     const isMatch =
       await user.comparePassword(password);
 

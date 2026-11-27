@@ -72,6 +72,7 @@ const getCoAdminActivity = async (coAdmin, date, month) => {
     id: String(coAdmin._id),
     name: coAdmin.name,
     email: coAdmin.email,
+    isActive: coAdmin.isActive !== false,
     state: coAdmin.state || "",
     district: coAdmin.district || "",
     managedCities,
@@ -101,7 +102,7 @@ router.get("/co-admins/activity", authenticateUser, authorizeRoles(ROLES.SUPER_A
   try {
     const date = isDate(req.query.date) ? String(req.query.date) : new Date().toISOString().slice(0, 10);
     const month = isMonth(req.query.month) ? String(req.query.month) : date.slice(0, 7);
-    const coAdmins = await User.find({ role: ROLES.DISTRICT_ADMIN, isActive: { $ne: false } }).select("-password").lean();
+    const coAdmins = await User.find({ role: ROLES.DISTRICT_ADMIN }).select("-password").lean();
     const activity = await Promise.all(coAdmins.map((coAdmin) => getCoAdminActivity(coAdmin, date, month)));
     res.json({ date, month, coAdmins: activity });
   } catch (error) {
@@ -118,6 +119,36 @@ router.use(
   authenticateUser,
   authorizeRoles("super_admin", "district_admin")
 );
+
+// Enable or disable a district co-admin without removing their history.
+router.patch("/co-admins/:id/status", authorizeRoles(ROLES.SUPER_ADMIN), async (req, res) => {
+  try {
+    const coAdmin = await User.findOne({
+      _id: req.params.id,
+      role: ROLES.DISTRICT_ADMIN,
+    });
+
+    if (!coAdmin) {
+      return res.status(404).json({ error: "District co-admin not found" });
+    }
+
+    coAdmin.isActive = Boolean(req.body?.isActive);
+    await coAdmin.save();
+
+    res.json({
+      message: coAdmin.isActive ? "District co-admin activated" : "District co-admin deactivated",
+      coAdmin: {
+        id: String(coAdmin._id),
+        name: coAdmin.name,
+        email: coAdmin.email,
+        isActive: coAdmin.isActive,
+      },
+    });
+  } catch (error) {
+    console.error("Update co-admin status error:", error);
+    res.status(500).json({ error: error.message || "Unable to update co-admin status" });
+  }
+});
 
 // =====================================================
 // GET ALL STAFF

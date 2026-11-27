@@ -23,6 +23,7 @@ import {
   uploadClinicImage,
   getAdminStaff,
   getCoAdminActivity,
+  toggleCoAdminStatus,
   createAdminStaff,
   updateAdminStaff,
   toggleAdminStaffStatus,
@@ -903,6 +904,22 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleCoAdminStatus = async (activity) => {
+    const nextStatus = activity.isActive === false;
+    const action = nextStatus ? "activate" : "deactivate";
+    if (!window.confirm(`Are you sure you want to ${action} ${activity.name}? Their history will be preserved.`)) return;
+
+    try {
+      setError("");
+      setSuccess("");
+      await toggleCoAdminStatus(activity.id, nextStatus);
+      setSuccess(nextStatus ? "District co-admin activated." : "District co-admin deactivated. Login access has been removed.");
+      await loadCoAdminActivity();
+    } catch (requestError) {
+      setError(errorMessage(requestError, "Unable to update co-admin status."));
+    }
+  };
+
   const handleDoctorSubmit = async (event) => {
     event.preventDefault();
     setSavingDoctor(true);
@@ -1683,7 +1700,7 @@ export default function AdminDashboard() {
                         <h3>{activity.name}</h3>
                         <p>{activity.email} · {activity.state || "State not set"} · {activity.district || "District not set"}</p>
                       </div>
-                      <span className="dashboard-inline-badge">{activity.managedCities?.join(", ") || "No cities"}</span>
+                      <span className="dashboard-inline-badge">{activity.isActive === false ? "Inactive" : "Active"} · {activity.managedCities?.join(", ") || "No cities"}</span>
                     </div>
                     <div className="dashboard-record-grid">
                       <span><strong>Today:</strong> {activity.counts.dailyAppointments} appointments</span>
@@ -1702,6 +1719,9 @@ export default function AdminDashboard() {
                       </button>
                       <button type="button" className="dashboard-secondary-action" onClick={() => { setReportMonth(coAdminActivityMonth); document.getElementById("admin-monthly-report")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
                         Open monthly report
+                      </button>
+                      <button type="button" className="dashboard-secondary-action danger" onClick={() => handleCoAdminStatus(activity)}>
+                        {activity.isActive === false ? "Activate co-admin" : "Deactivate co-admin"}
                       </button>
                     </div>
                   </article>

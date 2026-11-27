@@ -551,6 +551,11 @@ export const getCoAdminActivity = async (params = {}) => {
   return response.data;
 };
 
+export const toggleCoAdminStatus = async (coAdminId, isActive) => {
+  const response = await API.patch(`/admin/co-admins/${coAdminId}/status`, { isActive });
+  return response.data;
+};
+
 export const createAdminStaff = async (
   staffData
 ) => {
