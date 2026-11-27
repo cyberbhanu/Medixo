@@ -35,14 +35,28 @@ async function ensureAdminAccount() {
     password: adminPassword,
   } = getAdminConfig();
 
-  const existingAdmin = await User.findOne({ email: adminEmail });
+  const existingAdmin = await User.findOne({ email: adminEmail }).select("+password");
   if (existingAdmin) {
+    let needsSave = false;
+
     if (normalizeRole(existingAdmin.role) !== ROLES.SUPER_ADMIN) {
       existingAdmin.role = ROLES.SUPER_ADMIN;
-      await existingAdmin.save();
+      needsSave = true;
       console.log(`Updated existing user to super admin: ${adminEmail}`);
-    } else if (existingAdmin.role !== ROLES.SUPER_ADMIN) {
-      existingAdmin.role = ROLES.SUPER_ADMIN;
+    }
+
+    if (!(await existingAdmin.comparePassword(adminPassword))) {
+      existingAdmin.password = adminPassword;
+      needsSave = true;
+      console.log(`Updated admin password from environment configuration: ${adminEmail}`);
+    }
+
+    if (existingAdmin.name !== adminName) {
+      existingAdmin.name = adminName;
+      needsSave = true;
+    }
+
+    if (needsSave) {
       await existingAdmin.save();
     }
 
